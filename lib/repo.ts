@@ -222,6 +222,7 @@ export async function createProject(input: {
     updatedAt: now,
   }
   await putOne<Project>('projects', project)
+  await syncProjectPricePayment(project)
   await addActivity({
     type: 'project_created',
     message: `تمت إضافة المشروع «${project.name}»`,
@@ -241,6 +242,7 @@ export async function updateProject(id: string, input: Partial<Omit<Project, 'id
     updatedAt: new Date().toISOString(),
   }
   await putOne<Project>('projects', updated)
+  await syncProjectPricePayment(updated)
   if (input.status && input.status !== existing.status) {
     await addActivity({
       type: 'project_status',
@@ -295,4 +297,51 @@ export function isConfirmedPayment(p: Pick<Payment, 'status'>): boolean {
 export async function listPayments(): Promise<Payment[]> {
   const payments = await getAll<Payment>('payments')
   return payments.sort((a, b) => b.date.localeCompare(a.date))
+}
+
+// ---------- Project price → payment sync ----------
+
+/**
+ * Every project with a price gets exactly one mirrored Payment record
+ * (id `pay_price_<projectId>`, source 'project_price') so the Money page
+ * reflects project prices automatically. The mirror is updated whenever
+ * the project is saved and removed when the price is cleared or the
+ * project is cancelled. Manual/legacy payments are never touched.
+ */
+async function syncProjectPricePayment(project: Project): Promise<void> {
+  const id = `pay_price_${project.id}`
+  const existing = await getOne<Payment>('payments', id)
+  const hasPrice =
+    project.status !== 'cancelled' &&
+    typeof project.price === 'number' &&
+    project.price > 0
+
+  if (!hasPrice) {
+    if (existing) await deleteOne('payments', id)
+    return
+  }
+
+  const now = new Date().toISOString()
+  await putOne<Payment>('payments', {
+    id,
+    projectId: project.id,
+    clientId: project.clientId,
+    amount: project.price!,
+    currency: project.currency ?? 'EGP',
+    method: 'other',
+    status: 'confirmed',
+    date: project.startDate ?? project.createdAt.slice(0, 10),
+    note: 'سعر المشروع',
+    source: 'project_price',
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  })
+}
+
+/** Reconciles price mirrors for all projects — used to migrate legacy data. */
+export async function syncProjectPricePayments(): Promise<void> {
+  const projects = await getAll<Project>('projects')
+  for (const p of projects) {
+    await syncProjectPricePayment(p)
+  }
 }

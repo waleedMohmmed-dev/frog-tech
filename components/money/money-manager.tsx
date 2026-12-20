@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   Banknote,
@@ -14,8 +14,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { usePayments, useProjects } from '@/hooks/use-data'
-import { isConfirmedPayment } from '@/lib/repo'
+import { usePayments, useProjects, revalidateAll } from '@/hooks/use-data'
+import { isConfirmedPayment, syncProjectPricePayments } from '@/lib/repo'
 import { formatDate, formatMoney } from '@/lib/utils'
 import {
   PAYMENT_METHOD_LABELS,
@@ -44,6 +44,17 @@ export function MoneyManager() {
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | string>('all')
+
+  // Reconcile project-price mirrors once for projects saved before this feature.
+  useEffect(() => {
+    let cancelled = false
+    void syncProjectPricePayments().then(() => {
+      if (!cancelled) void revalidateAll()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const projectById = useMemo(
     () => new Map((projects ?? []).map((p) => [p.id, p])),
@@ -117,7 +128,7 @@ export function MoneyManager() {
             <div>
               <p className="text-2xl font-extrabold text-foreground">{paidProjectIds.size}</p>
               <p className="text-xs font-medium text-muted-foreground">
-                مشاريع اتدفعت فلوسها
+                مشاريع لها مبلغ
               </p>
             </div>
           </CardContent>
@@ -217,6 +228,12 @@ export function MoneyManager() {
                         <span>{formatDate(p.date)}</span>
                         <span>·</span>
                         <span>{PAYMENT_METHOD_LABELS[p.method] ?? p.method}</span>
+                        {p.source === 'project_price' && (
+                          <>
+                            <span>·</span>
+                            <span className="text-primary">سعر المشروع</span>
+                          </>
+                        )}
                         {project && (
                           <>
                             <span>·</span>
@@ -247,17 +264,9 @@ export function MoneyManager() {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        «الفلوس المستلمة» بتحسب الدفعات المؤكدة بس — المدفوعات المعلّقة والملغاة
-        مش بتتحسب. كل عملة بتتعرض لوحدها.
-        {!payments?.length && !loading && (
-          <>
-            {' '}
-            <Link href="/projects" className="text-primary hover:underline">
-              سعر المشروع بيتسجل من صفحة المشروع
-            </Link>
-            .
-          </>
-        )}
+        «الفلوس المستلمة» بتحسب أسعار المشاريع المسجلة في صفحة المشاريع +
+        الدفعات المؤكدة — كل عملة بتتعرض لوحدها. سعر أي مشروع بيتحدث تلقائياً
+        في الصفحة دي أول ما تعدّله أو تغيّر سعره.
       </p>
     </div>
   )
