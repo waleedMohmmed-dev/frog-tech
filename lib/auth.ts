@@ -1,10 +1,6 @@
 'use client'
 
-import {
-  getSetting,
-  setSetting,
-  type OwnerAuthRecord,
-} from '@/lib/db'
+import { setSetting, type OwnerAuthRecord } from '@/lib/db'
 
 const SESSION_KEY = 'pwms_session'
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
@@ -72,7 +68,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 export async function getOwnerAuth(): Promise<OwnerAuthRecord | undefined> {
-  return (await getSetting<OwnerAuthRecord>(AUTH_SETTING_KEY)) ?? EMBEDDED_OWNER
+  return EMBEDDED_OWNER
 }
 
 export async function hasOwnerAccount(): Promise<boolean> {
@@ -104,9 +100,10 @@ export async function verifyPassword(
   email: string,
   password: string,
 ): Promise<{ ok: boolean; name?: string }> {
-  const record = await getOwnerAuth()
-  if (!record) return { ok: false }
-  if (record.email.toLowerCase() !== email.trim().toLowerCase()) return { ok: false }
+  const record = EMBEDDED_OWNER
+  if (record.email.toLowerCase() !== email.trim().toLowerCase()) {
+    return { ok: false }
+  }
 
   const hash = await deriveHash(
     password,
