@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   Banknote,
@@ -14,8 +14,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { usePayments, useProjects, revalidateAll } from '@/hooks/use-data'
-import { isConfirmedPayment, syncProjectPricePayments } from '@/lib/repo'
+import { usePayments, useProjects } from '@/hooks/use-data'
+import { isConfirmedPayment } from '@/lib/repo'
 import { formatDate, formatMoney } from '@/lib/utils'
 import {
   PAYMENT_METHOD_LABELS,
@@ -38,33 +38,12 @@ const PROJECT_BADGE: Record<ProjectStatus, 'primary' | 'success' | 'warning' | '
   cancelled: 'danger',
 }
 
-function Totals({ entries }: { entries: [string, number][] }) {
-  if (entries.length === 0) return <>—</>
-  return (
-    <>
-      {entries.map(([cur, amt]) => formatMoney(amt, cur)).join(' · ')}
-    </>
-  )
-}
-
 export function MoneyManager() {
   const { data: payments, isLoading: paymentsLoading } = usePayments()
   const { data: projects, isLoading: projectsLoading } = useProjects()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | string>('all')
-  const [kindFilter, setKindFilter] = useState<'all' | 'price' | 'payment'>('all')
-
-  // Reconcile project-price mirrors once for projects saved before this feature.
-  useEffect(() => {
-    let cancelled = false
-    void syncProjectPricePayments().then(() => {
-      if (!cancelled) void revalidateAll()
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const projectById = useMemo(
     () => new Map((projects ?? []).map((p) => [p.id, p])),
@@ -76,60 +55,27 @@ export function MoneyManager() {
     [payments],
   )
 
-  // Agreed totals: sum of project prices (cancelled projects excluded).
-  const priceTotals = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const p of projects ?? []) {
-      if (p.status === 'cancelled') continue
-      if (typeof p.price !== 'number' || p.price <= 0) continue
-      const cur = p.currency ?? 'EGP'
-      map.set(cur, (map.get(cur) ?? 0) + p.price)
-    }
-    return map
-  }, [projects])
-
-  // Actually received: confirmed payments only, excluding price mirrors.
-  const receivedTotals = useMemo(() => {
+  // Totals per currency — never mixed.
+  const totalsByCurrency = useMemo(() => {
     const map = new Map<string, number>()
     for (const p of confirmed) {
-      if (p.source === 'project_price') continue
       map.set(p.currency, (map.get(p.currency) ?? 0) + p.amount)
     }
-    return map
+    return [...map.entries()].sort((a, b) => b[1] - a[1])
   }, [confirmed])
 
-  // Remaining per currency = agreed − received (positive diffs only).
-  const remainingTotals = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const [cur, amt] of priceTotals) map.set(cur, amt)
-    for (const [cur, amt] of receivedTotals) {
-      map.set(cur, (map.get(cur) ?? 0) - amt)
-    }
-    return [...map.entries()]
-      .filter(([, v]) => v > 0.004)
-      .sort((a, b) => b[1] - a[1])
-  }, [priceTotals, receivedTotals])
-
-  const priceEntries = useMemo(
-    () => [...priceTotals.entries()].sort((a, b) => b[1] - a[1]),
-    [priceTotals],
-  )
-  const receivedEntries = useMemo(
-    () => [...receivedTotals.entries()].sort((a, b) => b[1] - a[1]),
-    [receivedTotals],
+  const paidProjectIds = useMemo(
+    () => new Set(confirmed.map((p) => p.projectId)),
+    [confirmed],
   )
 
-  const pricedProjectCount =
-    projects?.filter(
-      (p) => p.status !== 'cancelled' && (p.price ?? 0) > 0,
-    ).length ?? 0
+  const completedCount =
+    projects?.filter((p) => p.status === 'completed').length ?? 0
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return (payments ?? []).filter((p) => {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false
-      if (kindFilter === 'price' && p.source !== 'project_price') return false
-      if (kindFilter === 'payment' && p.source === 'project_price') return false
       if (!q) return true
       const project = projectById.get(p.projectId)
       return (
@@ -138,7 +84,7 @@ export function MoneyManager() {
         (p.referenceNumber ?? '').toLowerCase().includes(q)
       )
     })
-  }, [payments, projectById, search, statusFilter, kindFilter])
+  }, [payments, projectById, search, statusFilter])
 
   const loading = paymentsLoading || projectsLoading
 
@@ -152,12 +98,14 @@ export function MoneyManager() {
               <Wallet className="size-5" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-lg font-extrabold text-foreground" dir="ltr">
-                <Totals entries={priceEntries} />
+              <p className="text-lg font-extrabold text-foreground" dir="ltr">
+                {totalsByCurrency.length === 0
+                  ? '—'
+                  : totalsByCurrency
+                      .map(([cur, amt]) => formatMoney(amt, cur))
+                      .join(' · ')}
               </p>
-              <p className="text-xs font-medium text-muted-foreground">
-                إجمالي أسعار المشاريع
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">الفلوس المستلمة</p>
             </div>
           </CardContent>
         </Card>
@@ -166,12 +114,10 @@ export function MoneyManager() {
             <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Banknote className="size-5" />
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-lg font-extrabold text-foreground" dir="ltr">
-                <Totals entries={receivedEntries} />
-              </p>
+            <div>
+              <p className="text-2xl font-extrabold text-foreground">{paidProjectIds.size}</p>
               <p className="text-xs font-medium text-muted-foreground">
-                فلوس مستلمة فعلاً
+                مشاريع اتدفعت فلوسها
               </p>
             </div>
           </CardContent>
@@ -181,11 +127,9 @@ export function MoneyManager() {
             <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <CheckCircle2 className="size-5" />
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-lg font-extrabold text-foreground" dir="ltr">
-                <Totals entries={remainingTotals} />
-              </p>
-              <p className="text-xs font-medium text-muted-foreground">لسه متبقي</p>
+            <div>
+              <p className="text-2xl font-extrabold text-foreground">{completedCount}</p>
+              <p className="text-xs font-medium text-muted-foreground">مشاريع مكتملة</p>
             </div>
           </CardContent>
         </Card>
@@ -195,10 +139,10 @@ export function MoneyManager() {
               <FolderKanban className="size-5" />
             </div>
             <div>
-              <p className="text-2xl font-extrabold text-foreground">{pricedProjectCount}</p>
-              <p className="text-xs font-medium text-muted-foreground">
-                مشاريع لها مبلغ
+              <p className="text-2xl font-extrabold text-foreground">
+                {projects?.length ?? 0}
               </p>
+              <p className="text-xs font-medium text-muted-foreground">إجمالي المشاريع</p>
             </div>
           </CardContent>
         </Card>
@@ -218,16 +162,6 @@ export function MoneyManager() {
                 className="ps-9"
               />
             </div>
-            <Select
-              value={kindFilter}
-              onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)}
-              className="w-36"
-              aria-label="تصفية حسب النوع"
-            >
-              <option value="all">كل السجلات</option>
-              <option value="price">أسعار المشاريع</option>
-              <option value="payment">دفعات مستلمة</option>
-            </Select>
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -283,12 +217,6 @@ export function MoneyManager() {
                         <span>{formatDate(p.date)}</span>
                         <span>·</span>
                         <span>{PAYMENT_METHOD_LABELS[p.method] ?? p.method}</span>
-                        {p.source === 'project_price' && (
-                          <>
-                            <span>·</span>
-                            <span className="text-primary">سعر المشروع</span>
-                          </>
-                        )}
                         {project && (
                           <>
                             <span>·</span>
@@ -319,10 +247,17 @@ export function MoneyManager() {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        «إجمالي أسعار المشاريع» = مجموع أسعار المشاريع (الملغاة مستبعدة).
-        «فلوس مستلمة فعلاً» = الدفعات المؤكدة فقط بدون أسعار المشاريع.
-        «لسه متبقي» = الفرق بينهما. كل عملة بتتعرض لوحدها، وسعر أي مشروع
-        بيتزامن تلقائياً مع صفحة المال.
+        «الفلوس المستلمة» بتحسب الدفعات المؤكدة بس — المدفوعات المعلّقة والملغاة
+        مش بتتحسب. كل عملة بتتعرض لوحدها.
+        {!payments?.length && !loading && (
+          <>
+            {' '}
+            <Link href="/projects" className="text-primary hover:underline">
+              سعر المشروع بيتسجل من صفحة المشروع
+            </Link>
+            .
+          </>
+        )}
       </p>
     </div>
   )

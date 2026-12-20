@@ -101,7 +101,6 @@ export interface Payment {
   date: string
   referenceNumber?: string
   note?: string
-  source?: 'project_price'
   createdAt: string
   updatedAt?: string
 }
