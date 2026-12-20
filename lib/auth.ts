@@ -11,6 +11,19 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 const PBKDF2_ITERATIONS = 150_000
 const AUTH_SETTING_KEY = 'ownerAuth'
 
+// Built-in single-owner account. Because this app is local-first, every
+// browser has its own empty IndexedDB — embedding the owner credentials here
+// guarantees the same login works everywhere and that the first-run "create
+// account" screen can never appear for anyone else.
+const EMBEDDED_OWNER: OwnerAuthRecord = {
+  email: 'waleedmoh766@gmail.com',
+  name: 'Waleed',
+  salt: '60dd844a3f355f84ce2411f3b574a330',
+  hash: '65e9bf7e824d3c0aaea691c62fa9f62e7e05bff04dd3bf6776a225d8d1c64cdb',
+  iterations: 600_000,
+  createdAt: 'embedded',
+}
+
 export interface Session {
   email: string
   name?: string
@@ -59,7 +72,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 export async function getOwnerAuth(): Promise<OwnerAuthRecord | undefined> {
-  return getSetting<OwnerAuthRecord>(AUTH_SETTING_KEY)
+  return (await getSetting<OwnerAuthRecord>(AUTH_SETTING_KEY)) ?? EMBEDDED_OWNER
 }
 
 export async function hasOwnerAccount(): Promise<boolean> {
