@@ -139,6 +139,21 @@ export interface AppSettings {
   [key: string]: unknown
 }
 
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  confirmed: 'مؤكد',
+  pending: 'قيد الانتظار',
+  cancelled: 'ملغي',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: 'نقداً',
+  bank_transfer: 'تحويل بنكي',
+  instapay: 'إنستاباي',
+  vodafone_cash: 'فودافون كاش',
+  card: 'بطاقة',
+  other: 'أخرى',
+}
+
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   in_progress: 'قيد التنفيذ',
   completed: 'مكتمل',

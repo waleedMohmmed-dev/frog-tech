@@ -10,6 +10,7 @@ import {
   Menu,
   Settings,
   Users,
+  Wallet,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
   { href: '/projects', label: 'المشاريع', icon: FolderKanban },
   { href: '/clients', label: 'عملاء في الانتظار', icon: Users },
+  { href: '/money', label: 'المال', icon: Wallet },
   { href: '/settings', label: 'الإعدادات', icon: Settings },
 ]
 
@@ -57,7 +59,7 @@ function MobileBottomNav() {
       aria-label="التنقل الرئيسي"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
-      <div className="grid grid-cols-4">
+      <div className="grid grid-cols-5">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`)
           return (

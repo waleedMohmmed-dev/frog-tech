@@ -6,10 +6,11 @@ import {
   getClient,
   getProject,
   listClients,
+  listPayments,
   listProjects,
 } from '@/lib/repo'
 import { blobToObjectUrl, getStoredImage } from '@/lib/images'
-import type { Client, Project } from '@/lib/types'
+import type { Client, Payment, Project } from '@/lib/types'
 
 export function useProjects() {
   return useSWR<Project[]>('projects', listProjects)
@@ -31,6 +32,10 @@ export function useClient(id: string | undefined) {
     const c = await getClient(id!)
     return c ?? null
   })
+}
+
+export function usePayments() {
+  return useSWR<Payment[]>('payments', listPayments)
 }
 
 export function useImageUrl(imageId: string | undefined) {

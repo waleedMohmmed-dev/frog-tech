@@ -6,6 +6,7 @@ import { PROJECT_STATUS_LABELS } from '@/lib/types'
 import type {
   Activity,
   Client,
+  Payment,
   Project,
   ProjectStatus,
   StoredImage,
@@ -281,4 +282,17 @@ export async function deleteProject(id: string): Promise<void> {
   }
   await deleteOne('projects', id)
   await addActivity({ type: 'project_deleted', message: `تم حذف مشروع`, projectId: id })
+}
+
+// ---------- Payments (read-only legacy data) ----------
+
+/** All payment records, newest first. Legacy statuses 'paid'/'partial' count as confirmed. */
+export function isConfirmedPayment(p: Pick<Payment, 'status'>): boolean {
+  const s = p.status as string
+  return s === 'confirmed' || s === 'paid' || s === 'partial'
+}
+
+export async function listPayments(): Promise<Payment[]> {
+  const payments = await getAll<Payment>('payments')
+  return payments.sort((a, b) => b.date.localeCompare(a.date))
 }

@@ -9,6 +9,7 @@ import {
   PauseCircle,
   Plus,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -171,6 +172,12 @@ export default function DashboardPage() {
                   <Button variant="outline" className="w-full justify-start">
                     <Users className="size-4" />
                     عملاء في الانتظار ({clients?.length ?? 0})
+                  </Button>
+                </Link>
+                <Link href="/money" className="block">
+                  <Button variant="outline" className="w-full justify-start">
+                    <Wallet className="size-4" />
+                    المال
                   </Button>
                 </Link>
                 <Link href="/settings" className="block">
