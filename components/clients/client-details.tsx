@@ -7,19 +7,14 @@ import { toast } from 'sonner'
 import {
   ArrowRight,
   Building2,
-  CheckCircle2,
-  Clock,
   ExternalLink,
   FolderKanban,
   Loader2,
   MapPin,
-  PauseCircle,
   Pencil,
   StickyNote,
   Trash2,
   Users,
-  Wallet,
-  XCircle,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,26 +22,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ProjectImage } from '@/components/projects/project-image'
 import {
-  usePayments,
+  useClient,
   useProjects,
   revalidateAll,
   revalidateProjects,
 } from '@/hooks/use-data'
 import {
   ClientHasProjectsError,
-  computeClientStats,
   deleteClient,
   findUnlinkedNameMatches,
   linkProjectsByExactName,
 } from '@/lib/repo'
-import { formatDate, formatDateTime, formatMoney } from '@/lib/utils'
-import { computeClientFinance, computeProjectFinance } from '@/lib/finance'
-import { PROJECT_PAYMENT_STATE_LABELS } from '@/lib/types'
+import { formatDate, formatDateTime } from '@/lib/utils'
 import { urlHost } from '@/lib/images'
 import { PROJECT_STATUS_LABELS, type Project, type ProjectStatus } from '@/lib/types'
-import useSWR from 'swr'
-import { getOne } from '@/lib/db'
-import type { Client } from '@/lib/types'
 
 const STATUS_BADGE: Record<ProjectStatus, 'primary' | 'success' | 'warning' | 'danger'> = {
   in_progress: 'primary',
@@ -64,7 +53,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function ProjectRow({ project, paidLabel }: { project: Project; paidLabel?: string }) {
+function ProjectRow({ project }: { project: Project }) {
   return (
     <Link
       href={`/projects/${project.id}`}
@@ -79,18 +68,16 @@ function ProjectRow({ project, paidLabel }: { project: Project; paidLabel?: stri
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-extrabold text-foreground">{project.name}</p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {project.category ?? '—'}
-          {project.websiteUrl ? ` · ${urlHost(project.websiteUrl)}` : ''}
+          {project.websiteUrl ? urlHost(project.websiteUrl) : '—'}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          البدء: {formatDate(project.startDate)} · الإنجاز: {formatDate(project.completionDate)}
+          البدء: {formatDate(project.startDate)}
         </p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <Badge variant={STATUS_BADGE[project.status]}>
           {PROJECT_STATUS_LABELS[project.status]}
         </Badge>
-        {paidLabel && <span className="text-[11px] font-bold text-muted-foreground">{paidLabel}</span>}
       </div>
       <ExternalLink className="size-4 shrink-0 text-muted-foreground" />
     </Link>
@@ -99,12 +86,8 @@ function ProjectRow({ project, paidLabel }: { project: Project; paidLabel?: stri
 
 export function ClientDetails({ id }: { id: string }) {
   const router = useRouter()
-  const { data: client, isLoading } = useSWR<Client | null>(
-    `client:${id}`,
-    async () => (await getOne<Client>('clients', id)) ?? null,
-  )
+  const { data: client, isLoading } = useClient(id)
   const { data: projects } = useProjects()
-  const { data: payments } = usePayments()
 
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -135,17 +118,7 @@ export function ClientDetails({ id }: { id: string }) {
 
   const clientRecord = client
   const clientProjects = (projects ?? []).filter((p) => p.clientId === clientRecord.id)
-  const stats = computeClientStats(clientProjects)
-  const financeSummary = computeClientFinance(clientProjects, payments ?? [])
   const unlinkedMatches = findUnlinkedNameMatches(clientRecord, projects ?? [])
-
-  const financeRows = clientProjects.map((p) => ({
-    project: p,
-    finance: computeProjectFinance(p, payments ?? []),
-  }))
-  const hasAnyFinance = financeRows.some(
-    ({ project: p, finance: f }) => p.price != null || f.paidMinor > 0,
-  )
 
   async function handleLinkMatches() {
     setLinking(true)
@@ -172,7 +145,6 @@ export function ClientDetails({ id }: { id: string }) {
       router.refresh()
     } catch (err) {
       if (err instanceof ClientHasProjectsError) {
-        // Shouldn't happen (dialog handles choice), but stay safe.
         toast.error('العميل مرتبط بمشاريع — اختر فك الارتباط أولاً')
       } else {
         toast.error('فشل حذف العميل', {
@@ -184,16 +156,8 @@ export function ClientDetails({ id }: { id: string }) {
     }
   }
 
-  const statCards = [
-    { label: 'إجمالي المشاريع', value: stats.total, icon: FolderKanban },
-    { label: 'مكتملة', value: stats.completed, icon: CheckCircle2 },
-    { label: 'قيد التنفيذ', value: stats.inProgress, icon: Clock },
-    { label: 'معلّقة', value: stats.onHold, icon: PauseCircle },
-    { label: 'ملغاة', value: stats.cancelled, icon: XCircle },
-  ]
-
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/clients"
@@ -254,12 +218,14 @@ export function ClientDetails({ id }: { id: string }) {
                   '—'
                 )}
               </Field>
-              <Field label="العنوان">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-3.5 text-muted-foreground" />
-                  {client.address || '—'}
-                </span>
-              </Field>
+              {client.address && (
+                <Field label="العنوان">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="size-3.5 text-muted-foreground" />
+                    {client.address}
+                  </span>
+                </Field>
+              )}
               <Field label="تاريخ الإضافة">{formatDate(client.createdAt)}</Field>
               <Field label="آخر تحديث">{formatDateTime(client.updatedAt)}</Field>
             </dl>
@@ -275,63 +241,6 @@ export function ClientDetails({ id }: { id: string }) {
           </div>
         </CardContent>
       </Card>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-        {statCards.map(({ label, value, icon: Icon }) => (
-          <Card key={label}>
-            <CardContent className="flex flex-col items-center gap-1 p-4 text-center">
-              <Icon className="size-5 text-primary" />
-              <p className="text-xl font-extrabold text-foreground">{value}</p>
-              <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Financial overview */}
-      {hasAnyFinance && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Wallet className="size-4 text-primary" />
-              النظرة المالية
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[...financeSummary.totalValue.entries()].map(([cur, minor]) => (
-                <div key={`v-${cur}`} className="rounded-lg bg-surface p-3">
-                  <p className="text-[11px] font-bold text-muted-foreground">إجمالي قيمة المشاريع ({cur})</p>
-                  <p className="mt-1 text-sm font-extrabold text-foreground" dir="ltr">
-                    {formatMoney(minor / 100, cur)}
-                  </p>
-                </div>
-              ))}
-              {[...financeSummary.totalReceived.entries()].map(([cur, minor]) => (
-                <div key={`r-${cur}`} className="rounded-lg bg-surface p-3">
-                  <p className="text-[11px] font-bold text-muted-foreground">المبلغ المستلم ({cur})</p>
-                  <p className="mt-1 text-sm font-extrabold text-primary" dir="ltr">
-                    {formatMoney(minor / 100, cur)}
-                  </p>
-                </div>
-              ))}
-              {[...financeSummary.totalOutstanding.entries()].map(([cur, minor]) => (
-                <div key={`o-${cur}`} className="rounded-lg bg-surface p-3">
-                  <p className="text-[11px] font-bold text-muted-foreground">الرصيد المستحق ({cur})</p>
-                  <p className="mt-1 text-sm font-extrabold text-foreground" dir="ltr">
-                    {formatMoney(minor / 100, cur)}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              مشاريع مدفوعة بالكامل: {financeSummary.paidProjects} · مدفوعة جزئياً:{' '}
-              {financeSummary.partialProjects} · غير مدفوعة: {financeSummary.unpaidProjects}
-            </p>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Name-match linking */}
       {unlinkedMatches.length > 0 && (
@@ -354,9 +263,9 @@ export function ClientDetails({ id }: { id: string }) {
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <FolderKanban className="size-4 text-primary" />
-            مشاريع العميل
+            مشاريع العميل ({clientProjects.length})
           </CardTitle>
-          <Link href={`/projects/new`}>
+          <Link href="/projects/new">
             <Button variant="ghost" size="sm">
               + مشروع جديد
             </Button>
@@ -373,16 +282,8 @@ export function ClientDetails({ id }: { id: string }) {
             </div>
           ) : (
             <div className="space-y-3">
-              {financeRows.map(({ project: p, finance: f }) => (
-                <ProjectRow
-                  key={p.id}
-                  project={p}
-                  paidLabel={
-                    p.price != null || f.paidMinor > 0
-                      ? `${formatMoney(f.paid, f.currency)} / ${p.price != null ? formatMoney(p.price, f.currency) : '—'} · ${PROJECT_PAYMENT_STATE_LABELS[f.state]}`
-                      : undefined
-                  }
-                />
+              {clientProjects.map((p) => (
+                <ProjectRow key={p.id} project={p} />
               ))}
             </div>
           )}

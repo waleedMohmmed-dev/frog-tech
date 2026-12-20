@@ -1,51 +1,33 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import {
-  Activity,
   ArrowRight,
   Calendar,
   ExternalLink,
-  FileText,
-  Flag,
   Globe,
   Loader2,
   Pencil,
-  StickyNote,
   Trash2,
   User,
-  Wallet,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Select } from '@/components/ui/select'
 import { ProjectImage } from '@/components/projects/project-image'
-import { OverviewTab } from '@/components/projects/workspace/overview-tab'
-import { TimelineTab } from '@/components/projects/workspace/timeline-tab'
-import { MilestonesTab } from '@/components/projects/workspace/milestones-tab'
-import { NotesTab } from '@/components/projects/workspace/notes-tab'
-import { ActivityTab } from '@/components/projects/workspace/activity-tab'
-import { FinanceTab } from '@/components/projects/workspace/finance-tab'
 import { useClients, useProject, revalidateAll, revalidateProjects } from '@/hooks/use-data'
-import {
-  ProjectHasPaymentsError,
-  deleteProject,
-  projectClientName,
-  updateProject,
-  updateProjectProgress,
-} from '@/lib/repo'
-import { formatDate, formatDateTime } from '@/lib/utils'
+import { deleteProject, projectClientName, updateProject } from '@/lib/repo'
+import { formatDate, formatMoney } from '@/lib/utils'
 import { urlHost } from '@/lib/images'
 import {
   PROJECT_STATUS_LABELS,
   type ProjectStatus,
 } from '@/lib/types'
-import { cn } from '@/lib/utils'
 
 const STATUS_BADGE: Record<ProjectStatus, 'primary' | 'success' | 'warning' | 'danger'> = {
   in_progress: 'primary',
@@ -54,16 +36,7 @@ const STATUS_BADGE: Record<ProjectStatus, 'primary' | 'success' | 'warning' | 'd
   cancelled: 'danger',
 }
 
-const TABS = [
-  { id: 'overview', label: 'نظرة عامة', icon: FileText },
-  { id: 'timeline', label: 'الجدول الزمني', icon: Calendar },
-  { id: 'milestones', label: 'المعالم', icon: Flag },
-  { id: 'finance', label: 'المالية', icon: Wallet },
-  { id: 'notes', label: 'الملاحظات', icon: StickyNote },
-  { id: 'activity', label: 'سجل النشاط', icon: Activity },
-] as const
-
-type TabId = (typeof TABS)[number]['id']
+const EDITABLE_STATUSES: ProjectStatus[] = ['in_progress', 'completed', 'on_hold']
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -74,20 +47,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-export function ProjectWorkspace({ id }: { id: string }) {
+export function ProjectDetails({ id }: { id: string }) {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const { data: project, isLoading } = useProject(id)
   const { data: clients } = useClients()
-  const initialTab = TABS.some((t) => t.id === searchParams.get('tab'))
-    ? (searchParams.get('tab') as TabId)
-    : 'overview'
-  const [tab, setTab] = useState<TabId>(initialTab)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [statusSaving, setStatusSaving] = useState(false)
-  const [progressDraft, setProgressDraft] = useState<number | null>(null)
-  const [progressSaving, setProgressSaving] = useState(false)
 
   if (isLoading) {
     return (
@@ -116,15 +82,16 @@ export function ProjectWorkspace({ id }: { id: string }) {
     )
   }
 
-  const record = project
-  const clientName = projectClientName(record, clients ?? [])
-  const progress = progressDraft ?? record.progress ?? 0
+  const clientName = projectClientName(project, clients ?? [])
+  const statusOptions = EDITABLE_STATUSES.includes(project.status)
+    ? EDITABLE_STATUSES
+    : [...EDITABLE_STATUSES, project.status]
 
   async function handleStatusChange(status: ProjectStatus) {
-    if (status === record.status) return
+    if (status === project!.status) return
     setStatusSaving(true)
     try {
-      await updateProject(record.id, { status })
+      await updateProject(project!.id, { status })
       await revalidateProjects()
       await revalidateAll()
       toast.success('تم تحديث حالة المشروع')
@@ -135,24 +102,10 @@ export function ProjectWorkspace({ id }: { id: string }) {
     }
   }
 
-  async function commitProgress(value: number) {
-    setProgressSaving(true)
-    try {
-      await updateProjectProgress(record.id, value)
-      setProgressDraft(null)
-      await revalidateProjects()
-      await revalidateAll()
-    } catch {
-      toast.error('فشل حفظ التقدم')
-    } finally {
-      setProgressSaving(false)
-    }
-  }
-
   async function handleDelete() {
     setDeleting(true)
     try {
-      await deleteProject(record.id)
+      await deleteProject(project!.id)
       await revalidateProjects()
       await revalidateAll()
       toast.success('تم حذف المشروع')
@@ -160,12 +113,7 @@ export function ProjectWorkspace({ id }: { id: string }) {
       router.refresh()
     } catch (err) {
       toast.error('فشل حذف المشروع', {
-        description:
-          err instanceof ProjectHasPaymentsError
-            ? `لا يمكن حذف المشروع — لديه ${err.paymentCount} دفعة مسجلة. احذفها أولاً من تبويب «المالية».`
-            : err instanceof Error
-              ? err.message
-              : undefined,
+        description: err instanceof Error ? err.message : undefined,
       })
       setDeleting(false)
       setConfirmDelete(false)
@@ -173,7 +121,7 @@ export function ProjectWorkspace({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/projects"
@@ -201,7 +149,6 @@ export function ProjectWorkspace({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Header card */}
       <Card className="overflow-hidden">
         <ProjectImage
           imageId={project.imageId}
@@ -209,18 +156,14 @@ export function ProjectWorkspace({ id }: { id: string }) {
           alt={project.name}
           className="h-48 w-full sm:h-60"
         />
-        <CardContent className="space-y-5 p-6">
+        <CardContent className="space-y-6 p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-2xl font-extrabold text-foreground">{project.name}</h1>
-              <p className="mt-1 font-mono text-xs text-muted-foreground" dir="ltr">
-                {project.id}
-              </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge variant={STATUS_BADGE[project.status]}>
                   {PROJECT_STATUS_LABELS[project.status]}
                 </Badge>
-                {project.category && <Badge variant="outline">{project.category}</Badge>}
                 {project.clientId ? (
                   <Link
                     href={`/clients/${project.clientId}`}
@@ -243,7 +186,7 @@ export function ProjectWorkspace({ id }: { id: string }) {
                   className="h-9 w-36 text-xs"
                   disabled={statusSaving}
                 >
-                  {(Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]).map((s) => (
+                  {statusOptions.map((s) => (
                     <option key={s} value={s}>
                       {PROJECT_STATUS_LABELS[s]}
                     </option>
@@ -262,74 +205,75 @@ export function ProjectWorkspace({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Progress */}
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-extrabold text-foreground">نسبة الإنجاز</span>
-              <span className="text-sm font-extrabold text-primary" dir="ltr">
-                {progress}%
-                {progressSaving && <Loader2 className="ms-1 inline size-3.5 animate-spin" />}
+          <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="العميل">
+              {project.clientId ? (
+                <Link
+                  href={`/clients/${project.clientId}`}
+                  className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                >
+                  <User className="size-3.5" />
+                  {clientName !== '—' ? clientName : 'عميل'}
+                </Link>
+              ) : (
+                clientName !== '—' ? clientName : 'بدون عميل'
+              )}
+            </Field>
+            <Field label="رابط الموقع">
+              {project.websiteUrl ? (
+                <a
+                  href={project.websiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                  dir="ltr"
+                >
+                  <Globe className="size-3.5" />
+                  {urlHost(project.websiteUrl)}
+                </a>
+              ) : (
+                '—'
+              )}
+            </Field>
+            <Field label="السعر">
+              {project.price != null
+                ? formatMoney(project.price, project.currency ?? 'EGP')
+                : '—'}
+            </Field>
+            <Field label="تاريخ البدء">
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="size-3.5 text-muted-foreground" />
+                {formatDate(project.startDate)}
               </span>
+            </Field>
+            <Field label="أُضيف في">{formatDate(project.createdAt)}</Field>
+            <Field label="آخر تحديث">{formatDate(project.updatedAt)}</Field>
+          </dl>
+
+          {project.description && (
+            <div>
+              <h3 className="mb-2 text-sm font-extrabold text-foreground">الوصف</h3>
+              <p className="whitespace-pre-wrap rounded-lg bg-surface p-4 text-sm leading-relaxed text-foreground">
+                {project.description}
+              </p>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-300"
-                style={{ width: `${progress}%` }}
-              />
+          )}
+
+          {project.notes && (
+            <div>
+              <h3 className="mb-2 text-sm font-extrabold text-foreground">ملاحظات</h3>
+              <p className="whitespace-pre-wrap rounded-lg bg-surface p-4 text-sm leading-relaxed text-foreground">
+                {project.notes}
+              </p>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={progress}
-              onChange={(e) => setProgressDraft(Number(e.target.value))}
-              onPointerUp={() => progressDraft !== null && commitProgress(progressDraft)}
-              onKeyUp={() => progressDraft !== null && commitProgress(progressDraft)}
-              onBlur={() => progressDraft !== null && commitProgress(progressDraft)}
-              className="mt-3 w-full accent-primary"
-              aria-label="نسبة إنجاز المشروع"
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              التقدم يدوي ومستقل عن حالة المشروع — الوصول إلى 100% لا يغيّر الحالة تلقائياً.
-            </p>
-          </div>
+          )}
         </CardContent>
       </Card>
-
-      {/* Tabs */}
-      <div className="border-b border-border">
-        <div className="flex gap-1 overflow-x-auto">
-          {TABS.map(({ id: tabId, label, icon: Icon }) => (
-            <button
-              key={tabId}
-              type="button"
-              onClick={() => setTab(tabId)}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors',
-                tab === tabId
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {tab === 'overview' && <OverviewTab project={project} />}
-      {tab === 'timeline' && <TimelineTab projectId={project.id} />}
-      {tab === 'milestones' && <MilestonesTab projectId={project.id} />}
-      {tab === 'finance' && <FinanceTab project={project} />}
-      {tab === 'notes' && <NotesTab projectId={project.id} />}
-      {tab === 'activity' && <ActivityTab projectId={project.id} />}
 
       <ConfirmDialog
         open={confirmDelete}
         title="حذف المشروع"
-        description={`هل أنت متأكد من حذف «${project.name}»؟ سيؤدي ذلك أيضاً إلى حذف صوره وأحداثه ومعالمه وملاحظاته. إذا وُجدت مدفوعات مسجلة يجب حذفها أولاً من تبويب «المالية». لا يمكن التراجع عن هذا الإجراء.`}
+        description={`هل أنت متأكد من حذف «${project.name}»؟ سيؤدي ذلك أيضاً إلى حذف صوره وأي بيانات مرتبطة به. لا يمكن التراجع عن هذا الإجراء.`}
         confirmLabel="حذف المشروع"
         danger
         busy={deleting}

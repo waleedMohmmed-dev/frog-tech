@@ -6,8 +6,6 @@ import { toast } from 'sonner'
 import {
   Eye,
   FolderKanban,
-  LayoutGrid,
-  List,
   Loader2,
   Mail,
   Pencil,
@@ -18,18 +16,14 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useClients, useProjects, revalidateAll, revalidateProjects } from '@/hooks/use-data'
 import { ClientHasProjectsError, deleteClient } from '@/lib/repo'
 import { formatDate } from '@/lib/utils'
 import type { Client } from '@/lib/types'
-
-type SortKey = 'newest' | 'oldest' | 'alphabetical' | 'most_projects' | 'recently_updated'
 
 function ClientActions({
   client,
@@ -83,8 +77,6 @@ export function ClientsManager() {
   const { data: projects } = useProjects()
 
   const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<SortKey>('newest')
-  const [view, setView] = useState<'grid' | 'list'>('grid')
   const [deleteTarget, setDeleteTarget] = useState<{ client: Client; count: number } | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -98,32 +90,14 @@ export function ClientsManager() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    let list = [...(clients ?? [])]
-    if (q) {
-      list = list.filter((c) =>
-        [c.name, c.companyName, c.email, c.phone].some((f) =>
-          (f ?? '').toLowerCase().includes(q),
-        ),
-      )
-    }
-    list.sort((a, b) => {
-      switch (sort) {
-        case 'oldest':
-          return a.createdAt.localeCompare(b.createdAt)
-        case 'alphabetical':
-          return a.name.localeCompare(b.name, 'ar')
-        case 'most_projects': {
-          const d = (projectCounts.get(b.id) ?? 0) - (projectCounts.get(a.id) ?? 0)
-          return d !== 0 ? d : b.createdAt.localeCompare(a.createdAt)
-        }
-        case 'recently_updated':
-          return b.updatedAt.localeCompare(a.updatedAt)
-        default:
-          return b.createdAt.localeCompare(a.createdAt)
-      }
-    })
-    return list
-  }, [clients, search, sort, projectCounts])
+    const list = [...(clients ?? [])]
+    if (!q) return list
+    return list.filter((c) =>
+      [c.name, c.companyName, c.email, c.phone].some((f) =>
+        (f ?? '').toLowerCase().includes(q),
+      ),
+    )
+  }, [clients, search])
 
   const hasFilters = search.trim() !== ''
 
@@ -161,8 +135,8 @@ export function ClientsManager() {
     <div className="space-y-5">
       {/* Toolbar */}
       <Card>
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-3">
-          <div className="relative sm:col-span-2">
+        <CardContent className="p-4">
+          <div className="relative">
             <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -171,13 +145,6 @@ export function ClientsManager() {
               className="ps-9"
             />
           </div>
-          <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="ترتيب">
-            <option value="newest">الأحدث أولاً</option>
-            <option value="oldest">الأقدم أولاً</option>
-            <option value="alphabetical">أبجدي</option>
-            <option value="most_projects">الأكثر مشاريع</option>
-            <option value="recently_updated">آخر تحديث</option>
-          </Select>
         </CardContent>
       </Card>
 
@@ -188,35 +155,15 @@ export function ClientsManager() {
             ? `${filtered.length} من ${clients?.length ?? 0} عميل`
             : `${clients?.length ?? 0} عميل`}
         </p>
-        <div className="flex items-center gap-2">
-          {hasFilters && (
-            <Button variant="ghost" size="sm" onClick={() => setSearch('')}>
-              <X className="size-4" />
-              مسح البحث
-            </Button>
-          )}
-          <div className="flex rounded-lg border border-border bg-background p-0.5">
-            <button
-              type="button"
-              onClick={() => setView('grid')}
-              aria-label="عرض شبكي"
-              className={`rounded-md p-1.5 ${view === 'grid' ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
-            >
-              <LayoutGrid className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('list')}
-              aria-label="عرض قائمة"
-              className={`rounded-md p-1.5 ${view === 'list' ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
-            >
-              <List className="size-4" />
-            </button>
-          </div>
-        </div>
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={() => setSearch('')}>
+            <X className="size-4" />
+            مسح البحث
+          </Button>
+        )}
       </div>
 
-      {/* Content */}
+      {/* Grid */}
       {filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center p-12 text-center">
@@ -245,7 +192,7 @@ export function ClientsManager() {
             )}
           </CardContent>
         </Card>
-      ) : view === 'grid' ? (
+      ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((c) => {
             const count = projectCounts.get(c.id) ?? 0
@@ -299,40 +246,6 @@ export function ClientsManager() {
             )
           })}
         </div>
-      ) : (
-        <Card>
-          <CardContent className="divide-y divide-border p-0">
-            {filtered.map((c) => {
-              const count = projectCounts.get(c.id) ?? 0
-              return (
-                <div key={c.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Users className="size-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/clients/${c.id}`}
-                      className="block truncate text-sm font-extrabold text-foreground hover:text-primary"
-                    >
-                      {c.name}
-                    </Link>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {c.companyName ? `${c.companyName} · ` : ''}
-                      {c.email || c.phone || '—'}
-                    </p>
-                  </div>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
-                    {count} مشروع
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground md:block">
-                    {formatDate(c.createdAt)}
-                  </span>
-                  <ClientActions client={c} projectCount={count} onDelete={handleDelete} />
-                </div>
-              )
-            })}
-          </CardContent>
-        </Card>
       )}
 
       {/* Delete dialog — handles linked projects choice */}

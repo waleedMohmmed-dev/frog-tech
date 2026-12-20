@@ -3,28 +3,13 @@
 import { useEffect, useState } from 'react'
 import useSWR, { mutate } from 'swr'
 import {
-  listActivities,
-  listClients,
-  listAllMilestones,
-  listMilestones,
-  listPayments,
-  listProjectActivities,
-  listProjectNotes,
-  listProjects,
-  listTimelineEvents,
-  listAllTimelineEvents,
+  getClient,
   getProject,
+  listClients,
+  listProjects,
 } from '@/lib/repo'
 import { blobToObjectUrl, getStoredImage } from '@/lib/images'
-import type {
-  Activity,
-  Client,
-  Milestone,
-  Payment,
-  Project,
-  ProjectNote,
-  TimelineEvent,
-} from '@/lib/types'
+import type { Client, Project } from '@/lib/types'
 
 export function useProjects() {
   return useSWR<Project[]>('projects', listProjects)
@@ -41,48 +26,11 @@ export function useClients() {
   return useSWR<Client[]>('clients', listClients)
 }
 
-export function usePayments() {
-  return useSWR<Payment[]>('payments', listPayments)
-}
-
-export function useActivities(limit = 20) {
-  return useSWR<Activity[]>(`activities:${limit}`, () => listActivities(limit))
-}
-
-export function useTimelineEvents(projectId: string | undefined) {
-  return useSWR<TimelineEvent[]>(
-    projectId ? `timeline:${projectId}` : null,
-    () => listTimelineEvents(projectId!),
-  )
-}
-
-export function useAllTimelineEvents() {
-  return useSWR<TimelineEvent[]>('all-timeline-events', listAllTimelineEvents)
-}
-
-export function useAllMilestones() {
-  return useSWR<Milestone[]>('all-milestones', listAllMilestones)
-}
-
-export function useMilestones(projectId: string | undefined) {
-  return useSWR<Milestone[]>(
-    projectId ? `milestones:${projectId}` : null,
-    () => listMilestones(projectId!),
-  )
-}
-
-export function useProjectNotes(projectId: string | undefined) {
-  return useSWR<ProjectNote[]>(
-    projectId ? `pnotes:${projectId}` : null,
-    () => listProjectNotes(projectId!),
-  )
-}
-
-export function useProjectActivities(projectId: string | undefined) {
-  return useSWR<Activity[]>(
-    projectId ? `pactivities:${projectId}` : null,
-    () => listProjectActivities(projectId!),
-  )
+export function useClient(id: string | undefined) {
+  return useSWR<Client | null>(id ? `client:${id}` : null, async () => {
+    const c = await getClient(id!)
+    return c ?? null
+  })
 }
 
 export function useImageUrl(imageId: string | undefined) {

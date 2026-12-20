@@ -1,4 +1,4 @@
-import { ProjectWorkspace } from '@/components/projects/project-workspace'
+import { ProjectDetails } from '@/components/projects/project-details'
 
 export const metadata = { title: 'تفاصيل المشروع' }
 
@@ -8,5 +8,5 @@ export default async function ProjectDetailsPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  return <ProjectWorkspace id={id} />
+  return <ProjectDetails id={id} />
 }

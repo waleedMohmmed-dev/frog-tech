@@ -7,7 +7,6 @@ import {
   Database,
   Download,
   HardDrive,
-  KeyRound,
   Loader2,
   LogOut,
   ShieldAlert,
@@ -18,9 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { clearSession, getSession } from '@/lib/auth'
-import { getOwnerAuth } from '@/lib/auth'
-import type { OwnerAuthRecord } from '@/lib/db'
+import { clearSession } from '@/lib/auth'
 import {
   APP_VERSION,
   createBackup,
@@ -43,7 +40,6 @@ function formatBytes(bytes: number): string {
 export default function SettingsPage() {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [owner, setOwner] = useState<OwnerAuthRecord | null>(null)
   const [storageUsed, setStorageUsed] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -53,8 +49,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     void (async () => {
-      const record = await getOwnerAuth()
-      setOwner(record ?? null)
       const stats = await getStorageStats()
       setStorageUsed(stats.usedBytes)
     })()
@@ -129,8 +123,6 @@ export default function SettingsPage() {
       ] as const) {
         await clearStore(store)
       }
-      // Re-create the owner account after wiping settings.
-      // Session is cleared so the user lands on the setup screen again.
       clearSession()
       await revalidateAll()
       toast.success('تم مسح جميع البيانات')
@@ -145,71 +137,12 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold text-foreground">الإعدادات</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          إعدادات الحساب والتخزين والنسخ الاحتياطي.
+          النسخ الاحتياطي وبيانات التطبيق.
         </p>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="size-4 text-primary" />
-              حساب المالك
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">البريد الإلكتروني</span>
-              <span className="font-bold" dir="ltr">
-                {owner?.email ?? getSession()?.email ?? '—'}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">الاسم</span>
-              <span className="font-bold">{owner?.name ?? '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">تاريخ إنشاء الحساب</span>
-              <span className="font-bold">{formatDateTime(owner?.createdAt)}</span>
-            </div>
-            <div className="rounded-lg bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
-              تُخزَّن كلمة المرور كـ hash باستخدام PBKDF2-SHA256 داخل IndexedDB —
-              لا يُحفظ النص الأصلي أبداً. هذه حماية وصول محلية فقط وليست
-              مصادقة على مستوى الخادم.
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Database className="size-4 text-primary" />
-              تخزين البيانات
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">محرك التخزين</span>
-              <span className="font-bold">IndexedDB (محلي)</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">التقدير المستخدم</span>
-              <span className="font-bold" dir="ltr">
-                {storageUsed === null ? '…' : formatBytes(storageUsed)}
-              </span>
-            </div>
-            <div className="rounded-lg bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
-              جميع بيانات التطبيق — المشاريع والعملاء والمدفوعات والصور —
-              محفوظة داخل متصفحك الحالي فقط. لا توجد قاعدة بيانات خارجية أو
-              تخزين سحابي. بياناتك لا تنتقل معك إلى متصفح أو جهاز آخر إلا عبر
-              النسخ الاحتياطي.
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       <Card>
@@ -256,6 +189,37 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Database className="size-4 text-primary" />
+            عن التطبيق
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">الإصدار</span>
+            <span className="font-bold" dir="ltr">v{APP_VERSION}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">محرك التخزين</span>
+            <span className="font-bold">IndexedDB (محلي)</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">التقدير المستخدم</span>
+            <span className="font-bold" dir="ltr">
+              {storageUsed === null ? '…' : formatBytes(storageUsed)}
+            </span>
+          </div>
+          <div className="rounded-lg bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
+            جميع بيانات التطبيق محفوظة داخل متصفحك الحالي فقط — لا توجد قاعدة
+            بيانات خارجية. بياناتك لا تنتقل معك إلى متصفح أو جهاز آخر إلا عبر
+            النسخ الاحتياطي. تنبيه أمني: تسجيل الدخول حماية وصول محلية فقط، وأي
+            شخص لديه وصول كامل إلى جهازك يستطيع تجاوزها.
+          </div>
+        </CardContent>
+      </Card>
+
       <Card className="border-danger/30">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-danger">
@@ -265,10 +229,15 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-3 rounded-lg border border-danger/20 bg-red-50/50 p-4">
-            <p className="text-sm text-foreground">
-              تسجيل الخروج
-            </p>
-            <Button variant="outline" onClick={() => { clearSession(); router.replace('/login'); router.refresh() }}>
+            <p className="text-sm text-foreground">تسجيل الخروج</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                clearSession()
+                router.replace('/login')
+                router.refresh()
+              }}
+            >
               <LogOut className="size-4" />
               تسجيل الخروج من هذا الجهاز
             </Button>
@@ -278,9 +247,9 @@ export default function SettingsPage() {
               مسح جميع البيانات نهائياً
             </Label>
             <p className="text-xs text-muted-foreground">
-              سيؤدي هذا إلى حذف كل المشاريع والعملاء والمدفوعات والصور
-              والإعدادات من IndexedDB — بما في ذلك حسابك — دون إمكانية التراجع.
-              صدّر نسخة احتياطية أولاً. اكتب <span dir="ltr" className="font-bold">DELETE</span> للتأكيد.
+              سيؤدي هذا إلى حذف كل المشاريع والعملاء وكل البيانات المرتبطة من
+              IndexedDB دون إمكانية التراجع. صدّر نسخة احتياطية أولاً. اكتب{' '}
+              <span dir="ltr" className="font-bold">DELETE</span> للتأكيد.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Input
@@ -300,30 +269,6 @@ export default function SettingsPage() {
                 مسح كل شيء
               </Button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>معلومات التطبيق</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          <div className="flex justify-between">
-            <span>الإصدار</span>
-            <span className="font-bold" dir="ltr">
-              v{APP_VERSION}
-            </span>
-          </div>
-          <div className="mt-2 flex justify-between">
-            <span>البنية</span>
-            <span className="font-bold">Local-First — بدون خادم</span>
-          </div>
-          <div className="mt-4 rounded-lg bg-surface p-3 text-xs leading-relaxed">
-            تنبيه أمني: هذا التطبيق للتحكم في الوصول المحلي فقط. أي شخص لديه
-            وصول كامل إلى ملفات المتصفح أو جهازك يستطيع تجاوز تسجيل الدخول
-            وقراءة IndexedDB. لا تستخدمه لحماية معلومات شديدة الحساسية دون
-            تشفير إضافي على مستوى الجهاز.
           </div>
         </CardContent>
       </Card>
@@ -352,7 +297,6 @@ export default function SettingsPage() {
                   <span className="font-bold">
                     {pendingBackup.data.projects.length} مشروع،{' '}
                     {pendingBackup.data.clients.length} عميل،{' '}
-                    {pendingBackup.data.payments.length} دفعة،{' '}
                     {pendingBackup.images.length} صورة
                   </span>
                 </p>

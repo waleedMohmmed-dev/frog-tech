@@ -2,14 +2,11 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
   ExternalLink,
   Eye,
   FolderKanban,
-  LayoutGrid,
-  List,
   Loader2,
   Pencil,
   Plus,
@@ -26,10 +23,9 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ProjectImage } from '@/components/projects/project-image'
 import { useClients, useProjects, revalidateAll, revalidateProjects } from '@/hooks/use-data'
 import { deleteProject, projectClientName } from '@/lib/repo'
-import { formatDate } from '@/lib/utils'
+import { formatDate, formatMoney } from '@/lib/utils'
 import { urlHost } from '@/lib/images'
 import {
-  PROJECT_CATEGORIES,
   PROJECT_STATUS_LABELS,
   type Project,
   type ProjectStatus,
@@ -42,10 +38,9 @@ const STATUS_BADGE: Record<ProjectStatus, 'primary' | 'success' | 'warning' | 'd
   cancelled: 'danger',
 }
 
-type SortKey = 'newest' | 'oldest' | 'completion'
+const FILTER_STATUSES: ProjectStatus[] = ['in_progress', 'completed', 'on_hold', 'cancelled']
 
 function ProjectActions({ project }: { project: Project }) {
-  const router = useRouter()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -59,12 +54,7 @@ function ProjectActions({ project }: { project: Project }) {
       setConfirmDelete(false)
     } catch (err) {
       toast.error('فشل حذف المشروع', {
-        description:
-          err instanceof Error && err.message.startsWith('PROJECT_HAS_PAYMENTS')
-            ? 'لا يمكن حذف المشروع — لديه مدفوعات مسجلة. احذف المدفوعات أولاً من تبويب «المالية».'
-            : err instanceof Error
-              ? err.message
-              : undefined,
+        description: err instanceof Error ? err.message : undefined,
       })
     } finally {
       setDeleting(false)
@@ -107,7 +97,7 @@ function ProjectActions({ project }: { project: Project }) {
       <ConfirmDialog
         open={confirmDelete}
         title="حذف المشروع"
-        description={`هل أنت متأكد من حذف «${project.name}»؟ سيؤدي ذلك أيضاً إلى حذف مدفوعاته وصوره المرتبطة. لا يمكن التراجع عن هذا الإجراء.`}
+        description={`هل أنت متأكد من حذف «${project.name}»؟ سيؤدي ذلك أيضاً إلى حذف صوره وأي بيانات مرتبطة به. لا يمكن التراجع عن هذا الإجراء.`}
         confirmLabel="حذف المشروع"
         danger
         busy={deleting}
@@ -124,9 +114,6 @@ export function ProjectsManager() {
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all')
-  const [categoryFilter, setCategoryFilter] = useState('all')
-  const [sort, setSort] = useState<SortKey>('newest')
-  const [view, setView] = useState<'grid' | 'list'>('grid')
 
   const clientList = clients ?? []
 
@@ -145,28 +132,14 @@ export function ProjectsManager() {
       })
     }
     if (statusFilter !== 'all') list = list.filter((p) => p.status === statusFilter)
-    if (categoryFilter !== 'all') list = list.filter((p) => p.category === categoryFilter)
-
-    list.sort((a, b) => {
-      if (sort === 'oldest') return a.createdAt.localeCompare(b.createdAt)
-      if (sort === 'completion') {
-        if (!a.completionDate && !b.completionDate) return b.createdAt.localeCompare(a.createdAt)
-        if (!a.completionDate) return 1
-        if (!b.completionDate) return -1
-        return a.completionDate.localeCompare(b.completionDate)
-      }
-      return b.createdAt.localeCompare(a.createdAt)
-    })
     return list
-  }, [projects, clientList, search, statusFilter, categoryFilter, sort])
+  }, [projects, clientList, search, statusFilter])
 
-  const hasFilters =
-    search.trim() !== '' || statusFilter !== 'all' || categoryFilter !== 'all'
+  const hasFilters = search.trim() !== '' || statusFilter !== 'all'
 
   function clearFilters() {
     setSearch('')
     setStatusFilter('all')
-    setCategoryFilter('all')
   }
 
   if (isLoading) {
@@ -181,8 +154,8 @@ export function ProjectsManager() {
     <div className="space-y-5">
       {/* Toolbar */}
       <Card>
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="relative sm:col-span-2 lg:col-span-2">
+        <CardContent className="grid gap-3 p-4 sm:grid-cols-2">
+          <div className="relative">
             <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -197,28 +170,11 @@ export function ProjectsManager() {
             aria-label="تصفية حسب الحالة"
           >
             <option value="all">كل الحالات</option>
-            {(Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]).map((s) => (
+            {FILTER_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {PROJECT_STATUS_LABELS[s]}
               </option>
             ))}
-          </Select>
-          <Select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            aria-label="تصفية حسب التصنيف"
-          >
-            <option value="all">كل التصنيفات</option>
-            {PROJECT_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
-          <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="ترتيب">
-            <option value="newest">الأحدث أولاً</option>
-            <option value="oldest">الأقدم أولاً</option>
-            <option value="completion">تاريخ الإنجاز</option>
           </Select>
         </CardContent>
       </Card>
@@ -230,35 +186,15 @@ export function ProjectsManager() {
             ? `${filtered.length} من ${projects?.length ?? 0} مشروع`
             : `${projects?.length ?? 0} مشروع`}
         </p>
-        <div className="flex items-center gap-2">
-          {hasFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              <X className="size-4" />
-              مسح الفلاتر
-            </Button>
-          )}
-          <div className="flex rounded-lg border border-border bg-background p-0.5">
-            <button
-              type="button"
-              onClick={() => setView('grid')}
-              aria-label="عرض شبكي"
-              className={`rounded-md p-1.5 ${view === 'grid' ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
-            >
-              <LayoutGrid className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('list')}
-              aria-label="عرض قائمة"
-              className={`rounded-md p-1.5 ${view === 'list' ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
-            >
-              <List className="size-4" />
-            </button>
-          </div>
-        </div>
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            <X className="size-4" />
+            مسح الفلاتر
+          </Button>
+        )}
       </div>
 
-      {/* Content */}
+      {/* Grid */}
       {filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center p-12 text-center">
@@ -289,7 +225,7 @@ export function ProjectsManager() {
             )}
           </CardContent>
         </Card>
-      ) : view === 'grid' ? (
+      ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => {
             const client = projectClientName(p, clientList)
@@ -314,7 +250,6 @@ export function ProjectsManager() {
                       </Link>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {client !== '—' ? client : 'بدون عميل'}
-                        {p.category ? ` · ${p.category}` : ''}
                       </p>
                     </div>
                     <Badge variant={STATUS_BADGE[p.status]}>
@@ -335,24 +270,11 @@ export function ProjectsManager() {
                     </a>
                   )}
 
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>التقدم</span>
-                      <span dir="ltr">{p.progress ?? 0}%</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all"
-                        style={{ width: `${p.progress ?? 0}%` }}
-                      />
-                    </div>
-                  </div>
-
                   <div className="mt-auto flex items-center justify-between border-t border-border pt-3">
                     <span className="text-xs text-muted-foreground">
-                      {p.completionDate
-                        ? `أُنجز ${formatDate(p.completionDate)}`
-                        : `أُضيف ${formatDate(p.createdAt)}`}
+                      {p.price != null
+                        ? formatMoney(p.price, p.currency ?? 'EGP')
+                        : formatDate(p.createdAt)}
                     </span>
                     <ProjectActions project={p} />
                   </div>
@@ -361,56 +283,6 @@ export function ProjectsManager() {
             )
           })}
         </div>
-      ) : (
-        <Card>
-          <CardContent className="divide-y divide-border p-0">
-            {filtered.map((p) => {
-              const client = projectClientName(p, clientList)
-              return (
-                <div key={p.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
-                  <ProjectImage
-                    imageId={p.imageId}
-                    previewImageUrl={p.previewImageUrl}
-                    alt={p.name}
-                    className="hidden size-12 shrink-0 rounded-lg sm:block"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/projects/${p.id}`}
-                      className="block truncate text-sm font-extrabold text-foreground hover:text-primary"
-                    >
-                      {p.name}
-                    </Link>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {client !== '—' ? client : 'بدون عميل'}
-                      {p.websiteUrl ? ` · ${urlHost(p.websiteUrl)}` : ''}
-                    </p>
-                  </div>
-                  <div className="hidden w-24 md:block">
-                    <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
-                      <span>التقدم</span>
-                      <span dir="ltr">{p.progress ?? 0}%</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${p.progress ?? 0}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="hidden text-xs text-muted-foreground lg:block">
-                    <div>البدء: {formatDate(p.startDate)}</div>
-                    <div>الإنجاز: {formatDate(p.completionDate)}</div>
-                  </div>
-                  <Badge variant={STATUS_BADGE[p.status]} className="shrink-0">
-                    {PROJECT_STATUS_LABELS[p.status]}
-                  </Badge>
-                  <ProjectActions project={p} />
-                </div>
-              )
-            })}
-          </CardContent>
-        </Card>
       )}
     </div>
   )

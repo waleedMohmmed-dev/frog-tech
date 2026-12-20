@@ -4,12 +4,12 @@ Private, single-owner, **local-first** work management app built with Next.js 16
 
 ## Features
 
-- **Projects** — CRUD, categories, statuses, preview images (local Blob storage + OG fetch), client linking.
-- **Clients** — CRUD, project statistics, safe unlink-on-delete, name-match linking.
-- **Project workspace** — progress tracking, timeline events, milestones, notes, activity history.
-- **Finances** — agreed project prices, payment records (confirmed / pending / cancelled), per-currency balances, payment methods (cash, bank transfer, InstaPay, Vodafone Cash, card, other).
-- **Analytics** — revenue trends, project/client breakdowns, date-range filters — all computed from real records.
-- **Backup/Restore** — full JSON export/import including images as data URLs (backup format v2, backward compatible).
+- **Projects** — CRUD, statuses (in progress / completed / on hold), optional price + currency, preview images (local Blob storage), client linking, website URL.
+- **Clients** — CRUD, associated projects, safe unlink-on-delete, name-match linking.
+- **Dashboard** — simple overview: project counts, recent projects, quick actions.
+- **Backup/Restore** — full JSON export/import including images as data URLs (backup format v2, backward compatible — restores all stores, including records from older versions of the app).
+
+The IndexedDB schema intentionally keeps stores for legacy data (payments, milestones, timeline events, notes, activities) so existing data and backups remain fully preserved even though the UI no longer exposes those features.
 
 ## Data & privacy
 

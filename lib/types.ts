@@ -10,8 +10,6 @@ export type PaymentMethod =
 
 export type PaymentStatus = 'confirmed' | 'pending' | 'cancelled'
 
-export type ProjectPaymentState = 'unpaid' | 'partial' | 'fully_paid' | 'overpaid'
-
 export interface Client {
   id: string
   name: string
@@ -58,21 +56,6 @@ export type TimelineEventType =
   | 'status_changed'
   | 'milestone_completed'
   | 'general_update'
-
-export const TIMELINE_EVENT_LABELS: Record<TimelineEventType, string> = {
-  project_created: 'إنشاء المشروع',
-  work_started: 'بدء العمل',
-  design_completed: 'اكتمال التصميم',
-  development_started: 'بدء التطوير',
-  development_completed: 'اكتمال التطوير',
-  client_feedback: 'ملاحظات العميل',
-  revision: 'تعديل / مراجعة',
-  delivery: 'تسليم',
-  project_completed: 'اكتمال المشروع',
-  status_changed: 'تغيير الحالة',
-  milestone_completed: 'اكتمال معلم',
-  general_update: 'تحديث عام',
-}
 
 export interface TimelineEvent {
   id: string
@@ -156,43 +139,11 @@ export interface AppSettings {
   [key: string]: unknown
 }
 
-export const PROJECT_CATEGORIES = [
-  'موقع أعمال',
-  'متجر إلكتروني',
-  'موقع مطعم',
-  'موقع تعريفي',
-  'صفحة هبوط',
-  'تطبيق ويب',
-  'أخرى',
-] as const
-
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   in_progress: 'قيد التنفيذ',
   completed: 'مكتمل',
   on_hold: 'معلّق',
   cancelled: 'ملغي',
-}
-
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: 'نقداً',
-  bank_transfer: 'تحويل بنكي',
-  instapay: 'إنستاباي',
-  vodafone_cash: 'فودافون كاش',
-  card: 'بطاقة',
-  other: 'أخرى',
-}
-
-export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  confirmed: 'مؤكد',
-  pending: 'قيد الانتظار',
-  cancelled: 'ملغي',
-}
-
-export const PROJECT_PAYMENT_STATE_LABELS: Record<ProjectPaymentState, string> = {
-  unpaid: 'غير مدفوع',
-  partial: 'مدفوع جزئياً',
-  fully_paid: 'مدفوع بالكامل',
-  overpaid: 'مدفوع بأكثر من السعر',
 }
 
 export const SUPPORTED_CURRENCIES = ['EGP', 'USD', 'SAR', 'EUR', 'GBP'] as const

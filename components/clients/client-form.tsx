@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { useClients, revalidateAll, revalidateProjects } from '@/hooks/use-data'
+import { useClients, revalidateAll } from '@/hooks/use-data'
 import { createClient, updateClient } from '@/lib/repo'
 import type { Client } from '@/lib/types'
 
@@ -29,7 +29,6 @@ export function ClientForm({ client }: ClientFormProps) {
   const [companyName, setCompanyName] = useState(client?.companyName ?? '')
   const [email, setEmail] = useState(client?.email ?? '')
   const [phone, setPhone] = useState(client?.phone ?? '')
-  const [address, setAddress] = useState(client?.address ?? '')
   const [notes, setNotes] = useState(client?.notes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -66,7 +65,6 @@ export function ClientForm({ client }: ClientFormProps) {
         companyName: companyName.trim() || undefined,
         email: email.trim() || undefined,
         phone: phone.trim() || undefined,
-        address: address.trim() || undefined,
         notes: notes.trim() || undefined,
       }
       if (isEdit) {
@@ -88,7 +86,7 @@ export function ClientForm({ client }: ClientFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-2xl space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>معلومات العميل</CardTitle>
@@ -134,18 +132,9 @@ export function ClientForm({ client }: ClientFormProps) {
               className="text-left"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+966 5X XXX XXXX"
+              placeholder="+20 1X XXX XXXX"
             />
             {errors.phone && <p className="text-xs font-medium text-danger">{errors.phone}</p>}
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="address">العنوان</Label>
-            <Input
-              id="address"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="المدينة، الدولة…"
-            />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="notes">ملاحظات</Label>
