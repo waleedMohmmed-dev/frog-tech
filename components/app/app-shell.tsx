@@ -19,7 +19,7 @@ import { clearSession, getSession, type Session } from '@/lib/auth'
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
   { href: '/projects', label: 'المشاريع', icon: FolderKanban },
-  { href: '/clients', label: 'العملاء', icon: Users },
+  { href: '/clients', label: 'عملاء في الانتظار', icon: Users },
   { href: '/settings', label: 'الإعدادات', icon: Settings },
 ]
 

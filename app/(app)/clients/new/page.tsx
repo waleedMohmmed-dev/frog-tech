@@ -8,7 +8,7 @@ export default function NewClientPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-foreground">عميل جديد</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          أضف بيانات العميل — الاسم فقط مطلوب، والباقي اختياري.
+          اسم العميل واسم البراند ورقم التليفون — الباقي اختياري.
         </p>
       </div>
       <ClientForm />

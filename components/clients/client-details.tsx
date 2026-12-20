@@ -10,8 +10,10 @@ import {
   ExternalLink,
   FolderKanban,
   Loader2,
-  MapPin,
+  Mail,
+  MessageCircle,
   Pencil,
+  Phone,
   StickyNote,
   Trash2,
   Users,
@@ -33,7 +35,7 @@ import {
   findUnlinkedNameMatches,
   linkProjectsByExactName,
 } from '@/lib/repo'
-import { formatDate, formatDateTime } from '@/lib/utils'
+import { formatDate, formatDateTime, whatsappLink } from '@/lib/utils'
 import { urlHost } from '@/lib/images'
 import { PROJECT_STATUS_LABELS, type Project, type ProjectStatus } from '@/lib/types'
 
@@ -164,7 +166,7 @@ export function ClientDetails({ id }: { id: string }) {
           className="inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground hover:text-foreground"
         >
           <ArrowRight className="size-4" />
-          كل العملاء
+          عملاء في الانتظار
         </Link>
         <div className="flex items-center gap-2">
           <Link href={`/clients/${client.id}/edit`}>
@@ -199,31 +201,37 @@ export function ClientDetails({ id }: { id: string }) {
                 {client.companyName}
               </p>
             )}
+            {(() => {
+              const wa = whatsappLink(client.phone)
+              return client.phone ? (
+                <div className="mt-3">
+                  {wa ? (
+                    <a
+                      href={wa}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm font-bold text-green-700 transition-colors hover:bg-green-100"
+                      dir="ltr"
+                    >
+                      <MessageCircle className="size-4 shrink-0" />
+                      {client.phone}
+                    </a>
+                  ) : (
+                    <p className="flex items-center gap-1.5 text-sm text-foreground" dir="ltr">
+                      <Phone className="size-4 text-muted-foreground" />
+                      {client.phone}
+                    </p>
+                  )}
+                </div>
+              ) : null
+            })()}
             <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="البريد الإلكتروني">
-                {client.email ? (
-                  <a href={`mailto:${client.email}`} className="text-primary hover:underline" dir="ltr">
+              {client.email && (
+                <Field label="البريد الإلكتروني">
+                  <a href={`mailto:${client.email}`} className="inline-flex items-center gap-1.5 text-primary hover:underline" dir="ltr">
+                    <Mail className="size-3.5" />
                     {client.email}
                   </a>
-                ) : (
-                  '—'
-                )}
-              </Field>
-              <Field label="الهاتف">
-                {client.phone ? (
-                  <a href={`tel:${client.phone}`} className="text-primary hover:underline" dir="ltr">
-                    {client.phone}
-                  </a>
-                ) : (
-                  '—'
-                )}
-              </Field>
-              {client.address && (
-                <Field label="العنوان">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="size-3.5 text-muted-foreground" />
-                    {client.address}
-                  </span>
                 </Field>
               )}
               <Field label="تاريخ الإضافة">{formatDate(client.createdAt)}</Field>

@@ -37,3 +37,12 @@ export function formatMoney(amount: number, currency = ''): string {
 export function todayISODate(): string {
   return new Date().toISOString().slice(0, 10)
 }
+
+/** Builds a wa.me deep link from a phone number (digits only, intl format). */
+export function whatsappLink(phone?: string): string | null {
+  if (!phone) return null
+  let digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  if (digits.length < 8) return null
+  return `https://wa.me/${digits}`
+}

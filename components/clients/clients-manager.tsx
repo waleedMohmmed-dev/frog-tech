@@ -7,7 +7,7 @@ import {
   Eye,
   FolderKanban,
   Loader2,
-  Mail,
+  MessageCircle,
   Pencil,
   Phone,
   Plus,
@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useClients, useProjects, revalidateAll, revalidateProjects } from '@/hooks/use-data'
 import { ClientHasProjectsError, deleteClient } from '@/lib/repo'
-import { formatDate } from '@/lib/utils'
+import { formatDate, whatsappLink } from '@/lib/utils'
 import type { Client } from '@/lib/types'
 
 function ClientActions({
@@ -34,6 +34,7 @@ function ClientActions({
   projectCount: number
   onDelete: (client: Client, count: number) => void
 }) {
+  const wa = whatsappLink(client.phone)
   const btn =
     'inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
   return (
@@ -44,22 +45,11 @@ function ClientActions({
       <Link href={`/clients/${client.id}/edit`} className={btn} title="تعديل">
         <Pencil className="size-4" />
       </Link>
-      <a
-        href={`mailto:${client.email}`}
-        className={`${btn} ${client.email ? '' : 'pointer-events-none opacity-30'}`}
-        title="إرسال بريد"
-        onClick={(e) => !client.email && e.preventDefault()}
-      >
-        <Mail className="size-4" />
-      </a>
-      <a
-        href={`tel:${client.phone}`}
-        className={`${btn} ${client.phone ? '' : 'pointer-events-none opacity-30'}`}
-        title="اتصال"
-        onClick={(e) => !client.phone && e.preventDefault()}
-      >
-        <Phone className="size-4" />
-      </a>
+      {wa && (
+        <a href={wa} target="_blank" rel="noopener noreferrer" className={`${btn} hover:bg-green-50 hover:text-green-600`} title="محادثة WhatsApp">
+          <MessageCircle className="size-4" />
+        </a>
+      )}
       <button
         type="button"
         className={`${btn} hover:bg-red-50 hover:text-danger`}
@@ -93,7 +83,7 @@ export function ClientsManager() {
     const list = [...(clients ?? [])]
     if (!q) return list
     return list.filter((c) =>
-      [c.name, c.companyName, c.email, c.phone].some((f) =>
+      [c.name, c.companyName, c.phone].some((f) =>
         (f ?? '').toLowerCase().includes(q),
       ),
     )
@@ -141,7 +131,7 @@ export function ClientsManager() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ابحث بالاسم أو الشركة أو البريد أو الهاتف…"
+              placeholder="ابحث بالاسم أو البراند أو التليفون…"
               className="ps-9"
             />
           </div>
@@ -172,7 +162,7 @@ export function ClientsManager() {
               <>
                 <p className="font-bold text-foreground">لا يوجد عملاء بعد</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  أضف عملاءك لربطهم بمشاريعك.
+                  أضف عملاءك المحتملين لبدء التواصل معهم.
                 </p>
                 <Link href="/clients/new" className="mt-4">
                   <Button size="sm">
@@ -196,6 +186,7 @@ export function ClientsManager() {
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((c) => {
             const count = projectCounts.get(c.id) ?? 0
+            const wa = whatsappLink(c.phone)
             return (
               <Card key={c.id} className="flex flex-col p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -218,20 +209,27 @@ export function ClientsManager() {
                   <ClientActions client={c} projectCount={count} onDelete={handleDelete} />
                 </div>
 
-                <div className="mt-4 space-y-1.5 text-xs text-muted-foreground">
-                  {c.email && (
-                    <p className="flex items-center gap-1.5 truncate" dir="ltr">
-                      <Mail className="size-3.5 shrink-0" />
-                      <span className="truncate">{c.email}</span>
-                    </p>
-                  )}
-                  {c.phone && (
-                    <p className="flex items-center gap-1.5" dir="ltr">
-                      <Phone className="size-3.5 shrink-0" />
-                      {c.phone}
-                    </p>
-                  )}
-                </div>
+                {c.phone && (
+                  <div className="mt-4">
+                    {wa ? (
+                      <a
+                        href={wa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm font-bold text-green-700 transition-colors hover:bg-green-100"
+                        dir="ltr"
+                      >
+                        <MessageCircle className="size-4 shrink-0" />
+                        <span className="truncate">{c.phone}</span>
+                      </a>
+                    ) : (
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground" dir="ltr">
+                        <Phone className="size-3.5 shrink-0" />
+                        {c.phone}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                   <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

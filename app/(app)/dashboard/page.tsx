@@ -170,7 +170,7 @@ export default function DashboardPage() {
                 <Link href="/clients" className="block">
                   <Button variant="outline" className="w-full justify-start">
                     <Users className="size-4" />
-                    إدارة العملاء ({clients?.length ?? 0})
+                    عملاء في الانتظار ({clients?.length ?? 0})
                   </Button>
                 </Link>
                 <Link href="/settings" className="block">
