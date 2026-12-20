@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { useClients, revalidateAll } from '@/hooks/use-data'
 import { createClient, updateClient } from '@/lib/repo'
 import type { Client } from '@/lib/types'
@@ -26,6 +27,7 @@ export function ClientForm({ client }: ClientFormProps) {
   const [name, setName] = useState(client?.name ?? '')
   const [companyName, setCompanyName] = useState(client?.companyName ?? '')
   const [phone, setPhone] = useState(client?.phone ?? '')
+  const [notes, setNotes] = useState(client?.notes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
 
@@ -57,6 +59,7 @@ export function ClientForm({ client }: ClientFormProps) {
         name: name.trim(),
         companyName: companyName.trim() || undefined,
         phone: phone.trim() || undefined,
+        notes: notes.trim() || undefined,
       }
       if (isEdit) {
         await updateClient(client.id, fields)
@@ -116,6 +119,15 @@ export function ClientForm({ client }: ClientFormProps) {
             <p className="text-xs text-muted-foreground">
               يُستخدم الرقم لفتح محادثة WhatsApp مباشرة — يُفضّل الصيغة الدولية.
             </p>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="notes">ملاحظات</Label>
+            <Textarea
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="ملاحظات عن العميل…"
+            />
           </div>
         </CardContent>
       </Card>
