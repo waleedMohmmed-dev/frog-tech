@@ -5,7 +5,7 @@ import { Calendar, ExternalLink, Globe, User } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useClients } from '@/hooks/use-data'
 import { projectClientName } from '@/lib/repo'
-import { formatDate, formatDateTime } from '@/lib/utils'
+import { formatDate, formatDateTime, formatMoney } from '@/lib/utils'
 import { urlHost } from '@/lib/images'
 import type { Project } from '@/lib/types'
 
@@ -59,6 +59,9 @@ export function OverviewTab({ project }: { project: Project }) {
             )}
           </Field>
           <Field label="التصنيف">{project.category || '—'}</Field>
+          <Field label="السعر المتفق عليه">
+            {project.price != null ? formatMoney(project.price, project.currency ?? 'EGP') : '—'}
+          </Field>
           <Field label="تاريخ البدء">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="size-3.5 text-muted-foreground" />
